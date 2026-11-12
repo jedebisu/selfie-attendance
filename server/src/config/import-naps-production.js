@@ -11,16 +11,10 @@ const importNaps = async () => {
   const client = await pool.connect();
 
   try {
-    // Check if NAPs already imported
-    const countResult = await client.query('SELECT COUNT(*) FROM naps');
-    const count = parseInt(countResult.rows[0].count);
+    // Always import: upsert new rows, skip already-existing nap_ids.
+    // This means the function can be run repeatedly without errors.
 
-    if (count > 0) {
-      console.log(`NAPs table already has ${count} rows. Skipping import.`);
-      return;
-    }
-
-    console.log('NAPs table is empty. Importing from CSV...');
+    console.log('Importing NAPs from CSV...');
 
     // Decompress
     const csvPath = CSV_PATH.replace('.gz', '');
@@ -36,10 +30,9 @@ const importNaps = async () => {
     }
 
     const totalRows = lineCount - 1; // minus header
-    console.log(`Total rows to import: ${totalRows}`);
+    console.log(`Total rows to process: ${totalRows}`);
 
     // Import in batches
-    const BATCH_SIZE = 5000;
     const fileStream2 = fs.createReadStream(csvPath);
     const rl2 = readline.createInterface({ input: fileStream2, crlfDelay: Infinity });
 
@@ -61,8 +54,8 @@ const importNaps = async () => {
 
       batch.push(fields);
 
-      if (batch.length >= BATCH_SIZE) {
-        await insertBatch(client, batch);
+      if (batch.length >= 5000) {
+        await upsertNapsBatch(client, batch);
         imported += batch.length;
         batch = [];
         console.log(`Imported ${imported}/${totalRows} rows...`);
@@ -70,7 +63,7 @@ const importNaps = async () => {
     }
 
     if (batch.length > 0) {
-      await insertBatch(client, batch);
+      await upsertNapsBatch(client, batch);
       imported += batch.length;
     }
 
@@ -85,7 +78,6 @@ const importNaps = async () => {
     // Cleanup temp file
     fs.unlinkSync(csvPath);
     console.log('Temp CSV removed.');
-
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Import failed:', error);
@@ -115,7 +107,7 @@ function parseCSVLine(line) {
   return result;
 }
 
-async function insertBatch(client, batch) {
+async function upsertNapsBatch(client, batch) {
   const values = [];
   const placeholders = [];
 
@@ -148,7 +140,24 @@ async function insertBatch(client, batch) {
       working_lines, vacant_lines, total_capacity, cfs_region, city_name, province_name,
       dp_nap_lat, dp_nap_long, naps_status, olt_id, sell_status, barangay_name)
     VALUES ${placeholders.join(',')}
-    ON CONFLICT (nap_id) DO NOTHING
+    ON CONFLICT (nap_id) DO UPDATE SET
+      cabinet = EXCLUDED.cabinet,
+      location_type = EXCLUDED.location_type,
+      building_served = EXCLUDED.building_served,
+      floors_served = EXCLUDED.floors_served,
+      working_lines = EXCLUDED.working_lines,
+      vacant_lines = EXCLUDED.vacant_lines,
+      total_capacity = EXCLUDED.total_capacity,
+      cfs_region = EXCLUDED.cfs_region,
+      city_name = EXCLUDED.city_name,
+      province_name = EXCLUDED.province_name,
+      dp_nap_lat = EXCLUDED.dp_nap_lat,
+      dp_nap_long = EXCLUDED.dp_nap_long,
+      naps_status = EXCLUDED.naps_status,
+      olt_id = EXCLUDED.olt_id,
+      sell_status = EXCLUDED.sell_status,
+      barangay_name = EXCLUDED.barangay_name,
+      updated_at = NOW()
   `, values);
 }
 
