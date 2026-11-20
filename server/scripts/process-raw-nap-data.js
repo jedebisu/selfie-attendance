@@ -135,6 +135,16 @@ class UniversalNAPProcessor {
       }
     }
 
+    // Column Q (%): (Ports Available / Ports Total) * 100 = % Utilization for that NAP
+    const portsTotal = parseInt(standardized['Ports Total'], 10);
+    const portsAvailable = parseInt(standardized['Ports Available'], 10);
+    if (!isNaN(portsTotal) && portsTotal > 0 && !isNaN(portsAvailable)) {
+      const pct = (portsAvailable / portsTotal) * 100;
+      standardized['%'] = String(Math.round(pct));
+    } else {
+      standardized['%'] = '';
+    }
+
     return standardized;
   }
 
@@ -237,11 +247,11 @@ class UniversalNAPProcessor {
       'Ports Defective': rawHeaders[16],
       'Ports Contignency': rawHeaders[17],
       'Ports Available': rawHeaders[18],
-      '%': ''
+      '%': '(computed)'
     };
-    this.unmapped = ['%'];
+    this.unmapped = [];
     
-    this.log(`Mapped ${Object.keys(this.mapping).length - 1}/${STANDARD_COLUMNS.length} columns`);
+    this.log(`Mapped ${Object.keys(this.mapping).length - 1}/${STANDARD_COLUMNS.length} columns (+ % computed)`);
 
     // Process and deduplicate
     const recordsMap = new Map();
