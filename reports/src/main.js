@@ -100,13 +100,6 @@ function sourceNotes() {
 
 function rebuild() {
   const months = sortedMonths(); // newest first
-  if (!months.length) {
-    showEmptyState(
-      'No VALIDATION data yet',
-      'Feed the site with Upload CSV (top right) or by dragging a VALIDATION sheet export onto this page — plus the TARGETS, BBSP TARGETS and AGENT POOL exports for the target tables (all optional).'
-    );
-    return;
-  }
 
   state.filters = {
     ...state.filters,
@@ -114,29 +107,43 @@ function rebuild() {
     bbsp: state.agentPool?.bbsps.includes(state.filters.bbsp) ? state.filters.bbsp : ''
   };
 
-  const currentLabel = state.selectedMonth && state.validations.has(state.selectedMonth)
-    ? state.selectedMonth
-    : months[0][0];
+  if (!months.length) {
+    state.selectedMonth = null;
+  }
+
   const extras = {
     bdeTargets: state.bdeTargets || undefined,
     bspbTargets: state.bspbTargets || undefined,
     agentPool: state.agentPool || undefined
   };
 
-  const currentIndex = months.findIndex(([label]) => label === currentLabel);
-  const currentEntry = months[currentIndex];
-  const prevEntry = currentIndex + 1 < months.length ? months[currentIndex + 1] : null;
+  let current, previous, currentLabel, previousLabel;
 
-  const previous = prevEntry
-    ? computeDashboard(prevEntry[1].rows, extras, state.filters)
-    : null;
-  const current = computeDashboard(currentEntry[1].rows, { ...extras, prev: previous }, state.filters);
+  if (months.length) {
+    currentLabel = state.selectedMonth && state.validations.has(state.selectedMonth)
+      ? state.selectedMonth
+      : months[0][0];
+    const currentIndex = months.findIndex(([label]) => label === currentLabel);
+    const currentEntry = months[currentIndex];
+    const prevEntry = currentIndex + 1 < months.length ? months[currentIndex + 1] : null;
+
+    previous = prevEntry
+      ? computeDashboard(prevEntry[1].rows, extras, state.filters)
+      : null;
+    current = computeDashboard(currentEntry[1].rows, { ...extras, prev: previous }, state.filters);
+    previousLabel = prevEntry ? prevEntry[0] : null;
+  } else {
+    current = computeDashboard([]);
+    previous = null;
+    currentLabel = '';
+    previousLabel = null;
+  }
 
   const bundle = {
     current,
     previous,
     activePage: state.activePage,
-    previousLabel: prevEntry ? prevEntry[0] : null
+    previousLabel
   };
 
   const handlers = {
@@ -180,7 +187,9 @@ function rebuild() {
   const bannerText = sourceNotes().join(' · ');
   const banner = document.createElement('div');
   banner.className = 'feed-banner';
-  banner.textContent = `FED BY: ${bannerText}`;
+  banner.textContent = bannerText
+    ? `FED BY: ${bannerText}`
+    : 'No data loaded — drag a VALIDATION CSV onto the page, or use Upload CSV (top right).';
   app.appendChild(banner);
 }
 
@@ -244,30 +253,20 @@ async function boot() {
       try {
         response = await fetch(feed.url);
       } catch (networkError) {
-        if (feed.required) throw networkError;
-        continue; // optional feed not present — that is fine
+        continue; // feed not present — that is fine; the shell stays open
       }
-      if (!response.ok) {
-        if (feed.required) throw new Error(`HTTP ${response.status} for ${feed.url}`);
-        continue;
-      }
+      if (!response.ok) continue;
       const rows = parseCsv(await response.text());
       // Route every file by its header shape; the filename is only a hint.
       const type = detectFeedType(rows[0]);
       if (!type) {
-        if (feed.required) throw new Error('The default VALIDATION file has unrecognized columns.');
         console.warn(`Skipping unrecognized default feed: ${feed.url}`);
         continue;
       }
       applyFeed(type, rows, feed.url.replace('data/', ''));
     }
   } catch (error) {
-    showEmptyState(
-      'Data could not be loaded',
-      'Check that data/validation.csv is a VALIDATION sheet export (File ▸ Download ▸ Comma-separated values). You can also drag new CSV files straight onto this page.'
-    );
     console.error('Boot failed:', error);
-    return;
   }
   rebuild();
 }
