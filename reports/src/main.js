@@ -5,7 +5,10 @@ import {
   parseBspbTargets,
   parseAgentPool,
   computeDashboard,
-  detectFeedType
+  detectFeedType,
+  groupByColumnLMonth,
+  maxLastUpdate,
+  monthLabel
 } from './compute.js';
 import { renderDashboard, PAGES } from './render.js';
 
@@ -48,36 +51,38 @@ function showEmptyState(message, hint) {
   app.appendChild(empty);
 }
 
-function normalizeHeaderRow(rows) {
-  return Array.isArray(rows) && rows.length ? rows[0] : [];
-}
-
 function applyFeed(type, rows, fileName) {
-  const norm = (v) => String(v ?? '').trim().toUpperCase();
   if (type === 'validation') {
-    // month key from the row data itself (max LAST UPDATE)
-    const H = normalizeHeaderRow(rows).map((h) => String(h).trim().toLowerCase().replace(/[\s_-]+/g, ''));
-    const LU = H.indexOf('lastupdate');
-    let best = null;
-    if (LU !== -1) {
-      for (let i = 1; i < rows.length; i++) {
-        const raw = rows[i][LU];
-        const m = norm(raw).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-        if (!m) continue;
-        const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
-        const date = new Date(year, Number(m[1]) - 1, Number(m[2]));
-        if (!best || date > best) best = date;
+    // Column L (LAST UPDATE) is the Month differentiator: one CSV may carry
+    // Sept+Oct+Nov rows together, so split into per-month buckets and feed
+    // each as its own month. Falls back to the whole file as one month when
+    // Column L has no usable dates.
+    const buckets = groupByColumnLMonth(rows);
+    if (!buckets.length) {
+      // fallback: single bucket keyed by max LAST UPDATE across the file
+      const best = maxLastUpdate(rows);
+      if (!best) throw new Error('no dates found in this VALIDATION export');
+      const label = monthLabel(best);
+      state.validations.set(label, { rows, asOf: best, fileName });
+      return `VALIDATION for ${label}`;
+    }
+    let newestAsOf = null, newestLabel = '';
+    for (const [key, bucket] of buckets) {
+      const header = rows[0];
+      const data = [header, ...bucket.rows];
+      const label = monthLabel(bucket.asOf);
+      state.validations.set(label, { rows: data, asOf: bucket.asOf, fileName });
+      if (!newestAsOf || bucket.asOf > newestAsOf) {
+        newestAsOf = bucket.asOf;
+        newestLabel = label;
       }
     }
-    if (!best) throw new Error('no dates found in this VALIDATION export');
-    const label = best.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toUpperCase();
-    state.validations.set(label, { rows, asOf: best, fileName });
-    // Newest fed month takes the view by default (so booting with Oct+Sep
-    // pinned opens on October, no matter the feed order); a manually picked
-    // older month only changes when a NEWER month arrives.
+    // Newest fed month takes the view by default; a manually picked older
+    // month only changes when a NEWER month arrives.
     const selected = state.selectedMonth && state.validations.get(state.selectedMonth);
-    if (!selected || best > selected.asOf) state.selectedMonth = label;
-    return `VALIDATION for ${label}`;
+    if (!selected || newestAsOf > selected.asOf) state.selectedMonth = newestLabel;
+    const names = buckets.map(([k]) => k).join(', ');
+    return `VALIDATION (${buckets.length} month(s): ${names})`;
   }
   if (type === 'bdeTargets') { state.bdeTargets = parseBdeTargets(rows); return 'TARGETS'; }
   if (type === 'bspbTargets') { state.bspbTargets = parseBspbTargets(rows); return 'BBSP TARGETS'; }
@@ -118,6 +123,7 @@ function rebuild() {
   };
 
   let current, previous, currentLabel, previousLabel;
+  let pastMonths = []; // previous months' results for the Month-on-Month table
 
   if (months.length) {
     currentLabel = state.selectedMonth && state.validations.has(state.selectedMonth)
@@ -125,13 +131,28 @@ function rebuild() {
       : months[0][0];
     const currentIndex = months.findIndex(([label]) => label === currentLabel);
     const currentEntry = months[currentIndex];
-    const prevEntry = currentIndex + 1 < months.length ? months[currentIndex + 1] : null;
 
+    // previous fed month powers DCOS trend + the vs-month comparison
+    const prevEntry = currentIndex + 1 < months.length ? months[currentIndex + 1] : null;
     previous = prevEntry
       ? computeDashboard(prevEntry[1].rows, extras, state.filters)
       : null;
-    current = computeDashboard(currentEntry[1].rows, { ...extras, prev: previous }, state.filters);
     previousLabel = prevEntry ? prevEntry[0] : null;
+
+    // current month (label passed explicitly so Column L month wins)
+    current = computeDashboard(
+      currentEntry[1].rows,
+      { ...extras, prev: previous },
+      state.filters,
+      currentLabel
+    );
+
+    // past months (up to 2 more) for the Month-on-Month progress table
+    const pastEntries = months.slice(currentIndex + 1, currentIndex + 3);
+    pastMonths = pastEntries.map(([label, feed]) => ({
+      label,
+      result: computeDashboard(feed.rows, extras, state.filters, label)
+    }));
   } else {
     current = computeDashboard([]);
     previous = null;
@@ -142,6 +163,7 @@ function rebuild() {
   const bundle = {
     current,
     previous,
+    pastMonths,
     activePage: state.activePage,
     previousLabel
   };

@@ -81,6 +81,58 @@ export function parseSheetDate(value) {
   return isNaN(parsed.getTime()) ? null : parsed;
 }
 
+// Column L = LAST UPDATE month (M/D/YY, M/D/YYYY, or ISO). Used as the
+// Month differentiator so one CSV file can carry Sept/Oct/Nov rows together.
+// Returns the 'YYYY-MM' key, or null when the cell has no usable date.
+export function monthKey(date) {
+  return date ? `${date.getFullYear()}-${date.getMonth()}` : '';
+}
+
+export function monthLabel(date) {
+  return date
+    ? date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toUpperCase()
+    : '';
+}
+
+// Groups rows by their Column L month key, then by MAX(LAST UPDATE) within
+// each month so a single CSV holding Sept+Oct+Nov feeds all three months at
+// once. Falls back to treating the whole file as one month when Column L
+// is missing or has no dates.
+export function groupByColumnLMonth(rows) {
+  const headers = rows[0] || [];
+  const luIdx = headers
+    .map((h) => String(h || '').trim().toLowerCase().replace(/[\s_-]+/g, ''))
+    .indexOf('lastupdate');
+  const buckets = new Map(); // 'YYYY-MM' -> { rows, asOf }
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    const luDate = luIdx === -1 ? null : parseSheetDate(row[luIdx]); // Column L = LAST UPDATE
+    const key = monthKey(luDate);
+    if (!key) continue; // skip rows with no Column L date
+    if (!buckets.has(key)) buckets.set(key, { rows: [], asOf: null });
+    buckets.get(key).rows.push(row);
+    if (luDate && (!buckets.get(key).asOf || luDate > buckets.get(key).asOf))
+      buckets.get(key).asOf = luDate;
+  }
+  return [...buckets.entries()]
+    .sort(([, a], [, b]) => (b.asOf || new Date(0)) - (a.asOf || new Date(0)));
+}
+
+// Highest LAST UPDATE date in a parsed VALIDATION feed; null when no row has
+// a usable Column L date.
+export function maxLastUpdate(rows) {
+  const headers = rows[0] || [];
+  const luIdx = headers
+    .map((h) => String(h || '').trim().toLowerCase().replace(/[\s_-]+/g, ''))
+    .indexOf('lastupdate');
+  let best = null;
+  for (let i = 1; i < rows.length; i++) {
+    const luDate = luIdx === -1 ? null : parseSheetDate(rows[i][luIdx]);
+    if (luDate && (!best || luDate > best)) best = luDate;
+  }
+  return best;
+}
+
 export function parseCsv(text) {
   const result = Papa.parse(String(text ?? ''), { skipEmptyLines: 'greedy' });
   return result.data;
@@ -241,7 +293,7 @@ function matchFilters(rowBag, filters) {
  *   feeds; prev = the previous month's computeDashboard result (same filters)
  * @param filters { bde, bbsp, tech, search } — '' means All
  */
-export function computeDashboard(data, extras = {}, filters = {}) {
+export function computeDashboard(data, extras = {}, filters = {}, monthLabelOverride = '') {
   const bdeTargets = extras.bdeTargets || parseBdeTargets([]);
   const bbspTargets = extras.bspbTargets || {};
   const pool = extras.agentPool || parseAgentPool([]);
@@ -266,10 +318,6 @@ export function computeDashboard(data, extras = {}, filters = {}) {
     return techTarget.gfp + techTarget.gah;
   };
   const target = scopedTarget(filters.tech || '');
-
-  const monthLabelFor = (date) => date
-    ? date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toUpperCase()
-    : '';
 
   const blankResult = {
     monthLabel: '',
@@ -581,7 +629,7 @@ export function computeDashboard(data, extras = {}, filters = {}) {
   };
 
   return {
-    monthLabel: monthLabelFor(dataAsOf),
+    monthLabel: monthLabelOverride || monthLabel(dataAsOf),
     dataAsOf,
     daysElapsed,
     kpis,

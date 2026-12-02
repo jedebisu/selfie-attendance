@@ -623,6 +623,77 @@ select.topbar-btn.month-badge { appearance: auto; padding-right: 8px; }
 .vs-empty .empty-title { font-size: 17px; font-weight: 700; color: var(--navy); margin-bottom: 8px; }
 .vs-empty .empty-hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
 
+/* ---- month on month ---- */
+
+.mom-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 14px;
+  font-size: 13px;
+}
+.mom-table th {
+  text-align: left;
+  padding: 7px 8px;
+  background: #eef1f8;
+  color: var(--navy);
+  font-weight: 700;
+  border-bottom: 2px solid var(--border);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.mom-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
+.mom-table tr:last-child td { border-bottom: none; }
+.mom-table td:first-child { font-size: 13px; font-weight: 600; color: var(--navy); white-space: nowrap; }
+.mom-table td:nth-child(2),
+.mom-table td:nth-child(3),
+.mom-table td:nth-child(4),
+.mom-table td:nth-child(5),
+.mom-table td:nth-child(6),
+.mom-table td:nth-child(8) { text-align: right; font-variant-numeric: tabular-nums; }
+.mom-table td:nth-child(7) { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mom-table td:nth-child(8) { text-align: center; }
+.mom-delta { font-size: 12px; font-weight: 600; }
+.mom-delta::before { content: ''; }
+.mom-table tr td:first-child strong { font-size: 13px; }
+
+.mom-bars { display: flex; flex-direction: column; gap: 8px; }
+.mom-bar { width: 100%; }
+.mom-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--navy);
+}
+.mom-track {
+  height: 10px;
+  background: #eef1f5;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.mom-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.6s ease;
+  position: relative;
+  font-size: 0;
+}
+.mom-fill.mom-met { background: var(--green); }
+.mom-fill.mom-unmet { background: #d6c6f0; }
+.mom-val {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+}
+.mom-fill.mom-unmet .mom-val { color: #4b3b6b; }
+
 /* ---- footer / banner / empty / overlay ---- */
 
 .page-footer {

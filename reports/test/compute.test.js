@@ -22,7 +22,10 @@ import {
   parseBspbTargets,
   parseAgentPool,
   calendarWeeks,
-  pctChange
+  pctChange,
+  groupByColumnLMonth,
+  monthKey,
+  monthLabel
 } from '../src/compute.js';
 
 // ---------------- shared fixtures ----------------
@@ -462,4 +465,60 @@ test('weekly tallies exclude rows dated in a DIFFERENT month (only day-of-month 
   assert.equal(res.appsGenMonthly.total, 5);
   assert.equal(res.weeklyBlocks.installed.reduce((s, w) => s + w.total, 0), 5);
   assert.equal(res.pace.actual.at(-1), 5); // pace = in-month completions
+});
+
+const MM_HEADERS = V_HEADERS;
+const MM_ROWS = [
+  'GFP-SEP,FOUND,"S, One","1 St",09170000001,1299,T1,TERR-1,FAC-1,Completed,09/01/26,09/02/26,AGT-001,"Reyes, Ana",EBISU STORE',
+  'GFP-OCT,FOUND,"S, Two","2 St",09170000002,1699,T1,TERR-1,FAC-1,Completed,10/01/26,10/03/26,AGT-001,"Reyes, Ana",EBISU STORE',
+  'GFP-NOV,FOUND,"S, Three","3 St",09170000003,2499,T2,TERR-2,FAC-2,Completed,11/01/26,11/05/26,AGT-002,"Cruz, Pablo",DIGITAL'
+].join('\n');
+
+test('groupByColumnLMonth splits one CSV into Sept/Oct/Nov buckets by Column L', () => {
+  const buckets = groupByColumnLMonth(parseCsv(MM_HEADERS + '\n' + MM_ROWS));
+  assert.equal(buckets.length, 3);
+  // newest month first (max LAST UPDATE within each bucket)
+  assert.equal(buckets[0][0], '2026-10'); // Nov
+  assert.equal(buckets[0][1].rows.length, 1);
+  assert.equal(buckets[0][1].asOf.getMonth(), 10); // November = month index 10
+  assert.equal(buckets[1][0], '2026-9');  // Oct
+  assert.equal(buckets[1][1].asOf.getMonth(), 9);  // October = month index 9
+  assert.equal(buckets[2][0], '2026-8');  // Sept
+  assert.equal(buckets[2][1].asOf.getMonth(), 8);  // September = month index 8
+});
+
+test('monthKey returns YYYY-MM from a date; null when empty', () => {
+  const sep = new Date(2026, 8, 2);   // September 2026
+  assert.equal(monthKey(sep), '2026-8');
+  assert.equal(monthKey(new Date(2026, 9, 3)), '2026-9');   // October
+  assert.equal(monthKey(new Date(2026, 10, 5)), '2026-10'); // November
+  assert.equal(monthKey(null), '');
+  assert.equal(monthKey(undefined), '');
+});
+
+test('monthLabel returns SHORT MONTH YEAR uppercase', () => {
+  assert.equal(monthLabel(new Date(2026, 8, 2)), 'SEP 2026');
+  assert.equal(monthLabel(new Date(2026, 9, 3)), 'OCT 2026');
+  assert.equal(monthLabel(new Date(2026, 10, 5)), 'NOV 2026');
+  assert.equal(monthLabel(null), '');
+});
+
+test('computeDashboard monthLabelOverride comes from Column L month, not wall clock', () => {
+  const res = computeDashboard(
+    parseCsv(MM_HEADERS + '\n' + MM_ROWS),
+    { ...BDE, ...POOL },
+    { bde: '', bbsp: '', tech: '', search: '' },
+    'OCT 2026' // Column L month label passed explicitly
+  );
+  assert.equal(res.monthLabel, 'OCT 2026');
+  // the override wins even though dataAsOf is November (max LAST UPDATE)
+  assert.ok(res.dataAsOf.getMonth() === 10);
+});
+
+test('monthLabelOverride falls back to dataAsOf month when not supplied', () => {
+  const res = computeDashboard(
+    parseCsv(MM_HEADERS + '\n' + MM_ROWS),
+    { ...BDE, ...POOL }
+  );
+  assert.equal(res.monthLabel, 'NOV 2026'); // max LAST UPDATE = November
 });

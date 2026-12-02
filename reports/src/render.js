@@ -551,7 +551,7 @@ function agentsPage(current) {
   return page;
 }
 
-function vsPage(current, previous) {
+function vsPage(current, previous, pastMonths) {
   const page = el('section', 'page');
   page.dataset.page = 'vsmonth';
 
@@ -564,42 +564,76 @@ function vsPage(current, previous) {
     return page;
   }
 
-  page.appendChild(el('h2', 'page-heading', `${current.monthLabel} vs ${previous.monthLabel}`));
+  // Month-on-Month table: current month + up to 2 previous months (past 3 months).
+  const months = [{ label: current.monthLabel, kpis: current.kpis }]
+    .concat(pastMonths.map((m) => ({ label: m.label, kpis: m.result.kpis })));
 
-  const grid = el('section', 'vs-grid');
-  const d = (a, b) => a - b;
-  [
-    { label: 'GFP ACTUAL', key: 'gfpActual' },
-    { label: 'GAH ACTUAL', key: 'gahActual' },
-    { label: 'TOTAL COMPLETED', key: 'actual' },
-    { label: 'TARGET', key: 'target' },
-    { label: 'ACHIEVEMENT', key: 'achievement', pct: true }
-  ].forEach((metric) => {
-    const cur = current.kpis[metric.key];
-    const prev = previous.kpis[metric.key];
-    const diff = d(cur, prev);
-    const card = el('article', 'vs-card');
-    card.appendChild(el('div', 'vs-label', metric.label));
-    const row = el('div', 'vs-values');
-    row.appendChild(el('span', 'vs-now', metric.pct ? pct1(cur) : int(cur)));
-    row.appendChild(el('span', 'vs-prev', `was ${metric.pct ? pct1(prev) : int(prev)}`));
-    card.appendChild(row);
-    const chip = el('span', `vs-chip ${diff === 0 ? 'flat' : diff > 0 ? 'better' : 'worse'}`);
-    const diffText = metric.pct
-      ? `${(Math.abs(diff) * 100).toFixed(1)} pts`
-      : int(Math.abs(diff));
-    chip.textContent = diff === 0 ? 'no change' : `${diff > 0 ? '▲ +' : '▼ −'}${diffText}${metric.pct ? '' : ''}`;
-    card.appendChild(chip);
-    grid.appendChild(card);
+  page.appendChild(el('h2', 'page-heading', `MONTH ON MONTH — ${months.map((m) => m.label).join(' › ')}`));
+
+  const table = el('table', 'mom-table');
+  const thead = el('thead');
+  thead.innerHTML = `
+    <tr>
+      <th>Month</th>
+      <th>Records</th>
+      <th>GFP</th>
+      <th>GAH</th>
+      <th>Completed</th>
+      <th>Target</th>
+      <th>Achievement</th>
+      <th>vs Previous</th>
+    </tr>`;
+  table.appendChild(thead);
+  const tbody = el('tbody');
+  months.forEach((m, i) => {
+    const k = m.kpis;
+    const prev = months[i - 1];
+    const prevActual = prev ? prev.kpis.actual : 0;
+    const delta = k.actual - prevActual;
+    const row = el('tr');
+    row.innerHTML = `
+      <td><strong>${m.label}</strong>${i === 0 ? ' (current)' : ''}</td>
+      <td>${int(k.totalOrders)}</td>
+      <td>${int(k.gfpActual)}</td>
+      <td>${int(k.gahActual)}</td>
+      <td>${int(k.actual)}</td>
+      <td>${fmtTarget(k.target)}</td>
+      <td>${pct1(k.achievement)}</td>
+      <td class="mom-delta">${delta === 0 ? '—' : (delta > 0 ? `▲ +${int(delta)}` : `▼ −${int(Math.abs(delta))}`)}</td>
+    `;
+    tbody.appendChild(row);
   });
-  page.appendChild(grid);
+  table.appendChild(tbody);
+  page.appendChild(table);
 
+  // Progress bars: achievement per month vs 100% target.
   const panel = el('article', 'panel wide');
-  panel.appendChild(el('h3', 'panel-title', 'DAILY PACING, MONTH VS MONTH'));
+  panel.appendChild(el('h3', 'panel-title', 'ACHIEVEMENT vs TARGET — MONTH ON MONTH'));
+  const bars = el('div', 'mom-bars');
+  months.forEach((m) => {
+    const k = m.kpis;
+    const pct = Math.round(k.achievement * 100);
+    const bar = el('div', 'mom-bar');
+    bar.appendChild(el('div', 'mom-label', `${m.label} · ${pct1(k.achievement)}`));
+    const track = el('div', 'mom-track');
+    const fill = el('div', 'mom-fill');
+    fill.style.width = `${Math.min(pct, 100)}%`;
+    fill.classList.add(pct >= 100 ? 'mom-met' : 'mom-unmet');
+    fill.appendChild(el('div', 'mom-val', `${pct}%`));
+    track.appendChild(fill);
+    bar.appendChild(track);
+    bars.appendChild(bar);
+  });
+  panel.appendChild(bars);
+  page.appendChild(panel);
+
+  // keep daily pacing chart
+  const pacePanel = el('article', 'panel wide');
+  pacePanel.appendChild(el('h3', 'panel-title', 'DAILY PACING, MONTH VS MONTH'));
   const box = el('div', 'chart-box daily-box');
   box.dataset.chart = 'vs-daily';
-  panel.appendChild(box);
-  page.appendChild(panel);
+  pacePanel.appendChild(box);
+  page.appendChild(pacePanel);
 
   return page;
 }
@@ -645,10 +679,10 @@ export function renderDashboard(container, bundle, handlers) {
 
 function switchPage(bundle) {
   const pages = { bbsp: bbspPage, records: recordsPage, agents: agentsPage };
-  const { current, previous, activePage } = bundle;
+  const { current, previous, pastMonths, activePage } = bundle;
   let page;
   if (activePage === 'vsmonth') {
-    page = vsPage(current, previous);
+    page = vsPage(current, previous, pastMonths);
   } else if (activePage === 'byarea') {
     page = simpleSharePage('byarea', 'BY AREA', current.areaPerformance, 'area', 'No completed work orders with an area in this view.');
   } else if (activePage === 'byterritory') {
