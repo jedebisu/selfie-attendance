@@ -80,11 +80,39 @@ test('computeDashboard maps columns case-insensitively (messy headers)', () => {
   assert.equal(computeDashboard(out).kpis.totalOrders, 6);
 });
 
-test('parseSheetDate handles M/D/YY', () => {
+test('parseSheetDate handles M/D/YY by default (US fixtures)', () => {
   const d = parseSheetDate('10/21/26');
   assert.equal(d.getFullYear(), 2026);
   assert.equal(d.getMonth(), 9);
   assert.equal(d.getDate(), 21);
+});
+
+test('parseSheetDate handles DD/MM/YYYY when dayFirst is true', () => {
+  const d = parseSheetDate('15/09/2026', { dayFirst: true });
+  assert.equal(d.getFullYear(), 2026);
+  assert.equal(d.getMonth(), 8); // September
+  assert.equal(d.getDate(), 15);
+});
+
+test('parseSheetDate auto-detects DD/MM/YYYY when dayFirst is omitted and first>12', () => {
+  // 31/08/2026 cannot be MM/DD, so parser should read DD/MM
+  const d = parseSheetDate('31/08/2026');
+  assert.equal(d.getFullYear(), 2026);
+  assert.equal(d.getMonth(), 7); // August
+  assert.equal(d.getDate(), 31);
+});
+
+test('DD/MM CSV: groupByColumnLMonth yields real 2026 months, not 2027/2028 overflow', () => {
+  const H = 'JOB ORDER,RESULT,SUBSCRIBER,CUSTOMER ADDRESS,CUSTOMER CONTACT,PLAN AMOUNT,AREA,TERRITORY,FACILITY,STATUS,DATE APPS GEN,LAST UPDATE,AGENT CODE,AGENT NAME,CHANNEL';
+  const csv = [
+    H,
+    'GFP-1,FOUND,A,addr,0917,1299,AREA,T,FAC,COMPLETED,01/09/2026,15/09/2026,AGT-1,One,CH',
+    'GFP-2,FOUND,B,addr,0917,1299,AREA,T,FAC,COMPLETED,01/10/2026,15/10/2026,AGT-1,One,CH',
+    'GFP-3,FOUND,C,addr,0917,1299,AREA,T,FAC,COMPLETED,01/11/2026,15/11/2026,AGT-1,One,CH',
+  ].join('\n');
+  const buckets = groupByColumnLMonth(parseCsv(csv));
+  const labels = buckets.map(([, b]) => b.asOf.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toUpperCase());
+  assert.deepEqual(labels, ['NOV 2026', 'OCT 2026', 'SEP 2026']);
 });
 
 test('parseSheetDate returns null for junk', () => {

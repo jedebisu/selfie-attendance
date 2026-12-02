@@ -63,15 +63,30 @@ export function classifyWorkOrder(normalizedJobOrder) {
 // Google Sheets displays dates as MM/dd/yy in this workbook. Accepts
 // M/D/YY, M/D/YYYY, YYYY-MM-DD, and anything the JS Date constructor
 // understands. Returns a local-midnight Date or null.
-export function parseSheetDate(value) {
+// NOTE: real exports may be DD/MM/YYYY (common in PH/Globe sheets). When
+// dayFirst is not explicitly set, detect per value: if first>12 it's day,
+// if second>12 it's month. Default for ambiguous stays M/D/Y (US fixtures).
+export function parseSheetDate(value, opts = {}) {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
 
   const slash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
   if (slash) {
+    const a = Number(slash[1]), b = Number(slash[2]);
     const year = slash[3].length === 2 ? 2000 + Number(slash[3]) : Number(slash[3]);
-    const date = new Date(year, Number(slash[1]) - 1, Number(slash[2]));
-    return isNaN(date.getTime()) ? null : date;
+    let dayFirst = opts.dayFirst;
+    if (dayFirst === undefined) {
+      if (a > 12 && b <= 12) dayFirst = true;
+      else if (b > 12 && a <= 12) dayFirst = false;
+      else dayFirst = false; // ambiguous: keep legacy M/D/Y
+    }
+    const month = dayFirst ? b : a;
+    const day = dayFirst ? a : b;
+    const date = new Date(year, month - 1, day);
+    if (isNaN(date.getTime())) return null;
+    // reject overflow (JS rolls 31/02 forward) and impossible month/day
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+    return date;
   }
 
   const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -79,6 +94,23 @@ export function parseSheetDate(value) {
 
   const parsed = new Date(raw);
   return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+// Detect if a feed uses DD/MM/YYYY by scanning Column L (LAST UPDATE).
+// Returns true when any slash date has first>12 & second<=12.
+function detectDayFirst(rows) {
+  const headers = rows[0] || [];
+  const luIdx = headers.map((h) => String(h || '').trim().toLowerCase().replace(/[\s_-]+/g, '')).indexOf('lastupdate');
+  if (luIdx === -1) return false;
+  for (let i = 1; i < rows.length; i++) {
+    const raw = String(rows[i][luIdx] ?? '').trim();
+    const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (!m) continue;
+    const a = Number(m[1]), b = Number(m[2]);
+    if (a > 12 && b <= 12) return true;
+    if (b > 12 && a <= 12) return false; // clearly MM/DD
+  }
+  return false;
 }
 
 // Column L = LAST UPDATE month (M/D/YY, M/D/YYYY, or ISO). Used as the
@@ -103,10 +135,11 @@ export function groupByColumnLMonth(rows) {
   const luIdx = headers
     .map((h) => String(h || '').trim().toLowerCase().replace(/[\s_-]+/g, ''))
     .indexOf('lastupdate');
+  const dayFirst = detectDayFirst(rows);
   const buckets = new Map(); // 'YYYY-MM' -> { rows, asOf }
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
-    const luDate = luIdx === -1 ? null : parseSheetDate(row[luIdx]); // Column L = LAST UPDATE
+    const luDate = luIdx === -1 ? null : parseSheetDate(row[luIdx], { dayFirst }); // Column L = LAST UPDATE
     const key = monthKey(luDate);
     if (!key) continue; // skip rows with no Column L date
     if (!buckets.has(key)) buckets.set(key, { rows: [], asOf: null });
@@ -125,9 +158,10 @@ export function maxLastUpdate(rows) {
   const luIdx = headers
     .map((h) => String(h || '').trim().toLowerCase().replace(/[\s_-]+/g, ''))
     .indexOf('lastupdate');
+  const dayFirst = detectDayFirst(rows);
   let best = null;
   for (let i = 1; i < rows.length; i++) {
-    const luDate = luIdx === -1 ? null : parseSheetDate(rows[i][luIdx]);
+    const luDate = luIdx === -1 ? null : parseSheetDate(rows[i][luIdx], { dayFirst });
     if (luDate && (!best || luDate > best)) best = luDate;
   }
   return best;
@@ -374,6 +408,7 @@ export function computeDashboard(data, extras = {}, filters = {}, monthLabelOver
   const records = [];
   let actual = 0, gfpActual = 0, gahActual = 0, notFound = 0;
   let dataAsOf = null;
+  const dayFirst = detectDayFirst(data);
   // per-day tallies driving the deployed-style weekly blocks / pace / daily:
   //   appsGen* = ALL committed rows by DATE APPS GEN (TOTAL/GFP/GAH)
   //   dayCount/gfpDays/gahDays = completed rows by LAST UPDATE
@@ -420,7 +455,7 @@ export function computeDashboard(data, extras = {}, filters = {}, monthLabelOver
     records.push(record);
     if (result === RESULT_NOT_FOUND) notFound++;
 
-    const lastUpdate = parseSheetDate(record.lastUpdate);
+    const lastUpdate = parseSheetDate(record.lastUpdate, { dayFirst });
     if (lastUpdate && (!dataAsOf || lastUpdate > dataAsOf)) dataAsOf = lastUpdate;
 
     if (isCompleted) {
@@ -466,7 +501,7 @@ export function computeDashboard(data, extras = {}, filters = {}, monthLabelOver
   const monthKey = (date) => (date ? `${date.getFullYear()}-${date.getMonth()}` : '');
   const anchorKey = monthKey(dataAsOf);
   records.forEach((record) => {
-    const gen = parseSheetDate(record.dateAppsGen);
+    const gen = parseSheetDate(record.dateAppsGen, { dayFirst });
     if (gen && monthKey(gen) === anchorKey) {
       const gday = gen.getDate();
       appsGenDays[gday] = (appsGenDays[gday] || 0) + 1;
@@ -474,7 +509,7 @@ export function computeDashboard(data, extras = {}, filters = {}, monthLabelOver
       if (record.tech === 'GAH') appsGenGah[gday] = (appsGenGah[gday] || 0) + 1;
     }
     if (String(record.status || '').trim().toUpperCase() === COMPLETED_STATUS) {
-      const lu = parseSheetDate(record.lastUpdate);
+      const lu = parseSheetDate(record.lastUpdate, { dayFirst });
       if (lu && monthKey(lu) === anchorKey) {
         const day = lu.getDate();
         dayCount[day] = (dayCount[day] || 0) + 1;
@@ -496,7 +531,7 @@ export function computeDashboard(data, extras = {}, filters = {}, monthLabelOver
     const counts = { GFP: 0, GAH: 0, 'Grand Total': 0 };
     for (const record of records) {
       if (record.status.toUpperCase() !== COMPLETED_STATUS) continue;
-      const date = parseSheetDate(record.lastUpdate);
+      const date = parseSheetDate(record.lastUpdate, { dayFirst });
       if (!date) continue;
       const day = date.getDate();
       if (day < w.startDay || day > endDay) continue;
