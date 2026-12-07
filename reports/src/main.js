@@ -23,7 +23,21 @@ const FEEDS = [
   { url: 'data/validation-october.csv', required: false },
   { url: 'data/bde-targets.csv', required: false },
   { url: 'data/bbsp-targets.csv', required: false },
-  { url: 'data/agent-pool.csv', required: false }
+  { url: 'data/agent-pool.csv', required: false },
+  // Auto-normalized monitoring months (gitignored, generated from local Excel copy).
+  // Each is a VALIDATION-shaped CSV; detectFeedType routes it automatically.
+  { url: 'data/monitoring-jan-2026.csv', required: false },
+  { url: 'data/monitoring-feb--2026.csv', required: false },
+  { url: 'data/monitoring-mar-2026.csv', required: false },
+  { url: 'data/monitoring-apr-2026.csv', required: false },
+  { url: 'data/monitoring-may-2026.csv', required: false },
+  { url: 'data/monitoring-june-2026.csv', required: false },
+  { url: 'data/monitoring-july-2026.csv', required: false },
+  { url: 'data/monitoring-august-2026.csv', required: false },
+  { url: 'data/monitoring-september-2026.csv', required: false },
+  { url: 'data/monitoring-october-2026.csv', required: false },
+  { url: 'data/monitoring-november-2026.csv', required: false },
+  { url: 'data/monitoring-december-2026.csv', required: false }
 ];
 
 // ---- state ----
@@ -293,6 +307,10 @@ async function boot() {
   rebuild();
 }
 
+// Initial load + 15-second auto-refresh
+boot();
+setInterval(boot, 15000);
+
 // ---- drag & drop: one or many files, each routed by its header shape ----
 
 let dragDepth = 0;
@@ -328,5 +346,3 @@ window.addEventListener('drop', (event) => {
   const files = Array.from(event.dataTransfer?.files || []);
   if (files.length) consumeFiles(files);
 });
-
-boot();

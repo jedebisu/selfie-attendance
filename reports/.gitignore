@@ -1,3 +1,9 @@
 node_modules/
 dist/
 screenshots/
+
+# Local copies / real data (never commit)
+local-source/
+public/data/monitoring-*.csv
+public/data/validation-*.csv
+tmp/
