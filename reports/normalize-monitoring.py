@@ -104,10 +104,12 @@ def normalize_row(row_dict, mapping, fallback_month):
 
     status = get_val('status')
     com_status = get_val('com_status')
-    # Column L drives month bucketing: only a real date survives; anything
-    # else falls back to the tab's month so the row still lands somewhere.
-    date_apps = get_val('date_apps_gen')
-    last_update = date_apps if looks_like_date(date_apps) else fallback_month
+    # Each monitoring tab IS one calendar month (JAN.2026 … DECEMBER 2026), so
+    # LAST UPDATE must carry that tab's month. Real source dates were unreliable
+    # (empty / junk / neighbouring months) and caused rows to spill into other
+    # months and overwrite full months in the dashboard's month-keyed store.
+    # Keep the source date in DATE APPS GEN, but bucket strictly by tab month.
+    last_update = fallback_month
     
     return {
         'JOB ORDER': get_val('job_order'),

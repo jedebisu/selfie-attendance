@@ -37,7 +37,16 @@ const FEEDS = [
   { url: 'data/monitoring-september-2026.csv', required: false },
   { url: 'data/monitoring-october-2026.csv', required: false },
   { url: 'data/monitoring-november-2026.csv', required: false },
-  { url: 'data/monitoring-december-2026.csv', required: false }
+  { url: 'data/monitoring-december-2026.csv', required: false },
+  // Work-order dashboard exports (gitignored, real customer data) — fills
+  // Aug-Nov 2026 with actual dispatch/installation records.
+  { url: 'data/workorders-apr-2026.csv', required: false },
+  { url: 'data/workorders-may-2026.csv', required: false },
+  { url: 'data/workorders-aug-2026.csv', required: false },
+  { url: 'data/workorders-sep-2026.csv', required: false },
+  { url: 'data/workorders-oct-2026.csv', required: false },
+  { url: 'data/workorders-nov-2026.csv', required: false },
+  { url: 'data/workorders-dec-2026.csv', required: false }
 ];
 
 // ---- state ----

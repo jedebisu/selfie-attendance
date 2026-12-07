@@ -6,4 +6,5 @@ screenshots/
 local-source/
 public/data/monitoring-*.csv
 public/data/validation-*.csv
+public/data/workorders-*.csv
 tmp/
