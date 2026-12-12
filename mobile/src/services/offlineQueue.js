@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const QUEUE_KEY = 'pending_clock_entries';
+const FIELD_CHECK_QUEUE_KEY = 'pending_field_checks';
 
 const generateLocalId = () => {
   return `offline_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -68,5 +69,69 @@ const clearQueue = async () => {
   await saveQueue([]);
 };
 
-export { getQueue, addToQueue, removeFromQueue, incrementRetry, getQueueLength, clearQueue };
-export default { getQueue, addToQueue, removeFromQueue, incrementRetry, getQueueLength, clearQueue };
+// ---------------------------------------------------------------------------
+// Field check offline draft queue (separate key from clock-entry queue)
+// ---------------------------------------------------------------------------
+
+const getFieldCheckQueue = async () => {
+  try {
+    const data = await AsyncStorage.getItem(FIELD_CHECK_QUEUE_KEY);
+    return data ? JSON.parse(data) : [];
+  } catch (error) {
+    console.error('Error reading field check queue:', error);
+    return [];
+  }
+};
+
+const saveFieldCheckQueue = async (queue) => {
+  try {
+    await AsyncStorage.setItem(FIELD_CHECK_QUEUE_KEY, JSON.stringify(queue));
+  } catch (error) {
+    console.error('Error saving field check queue:', error);
+  }
+};
+
+const addFieldCheckDraft = async (entry) => {
+  const queue = await getFieldCheckQueue();
+  const newEntry = {
+    localId: generateLocalId(),
+    napId: entry.napId,
+    selfieUri: entry.selfieUri,
+    siteUri: entry.siteUri,
+    issues: entry.issues || [],
+    severity: entry.severity,
+    notes: entry.notes,
+    latitude: entry.latitude,
+    longitude: entry.longitude,
+    accuracy_m: entry.accuracy_m,
+    retryCount: 0,
+    createdAt: new Date().toISOString()
+  };
+  queue.push(newEntry);
+  await saveFieldCheckQueue(queue);
+  return newEntry.localId;
+};
+
+const removeFieldCheckDraft = async (localId) => {
+  const queue = await getFieldCheckQueue();
+  const filtered = queue.filter(item => item.localId !== localId);
+  await saveFieldCheckQueue(filtered);
+};
+
+const getFieldCheckDraftCount = async () => {
+  const queue = await getFieldCheckQueue();
+  return queue.length;
+};
+
+const clearFieldCheckQueue = async () => {
+  await saveFieldCheckQueue([]);
+};
+
+export {
+  getQueue, addToQueue, removeFromQueue, incrementRetry, getQueueLength, clearQueue,
+  getFieldCheckQueue, addFieldCheckDraft, removeFieldCheckDraft, getFieldCheckDraftCount, clearFieldCheckQueue,
+};
+export default {
+  getQueue, addToQueue, removeFromQueue, incrementRetry, getQueueLength, clearQueue,
+  getFieldCheckQueue, addFieldCheckDraft, removeFieldCheckDraft, getFieldCheckDraftCount, clearFieldCheckQueue,
+};
