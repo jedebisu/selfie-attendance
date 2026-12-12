@@ -184,6 +184,30 @@ const createTables = async () => {
       CREATE INDEX IF NOT EXISTS idx_naps_updated_at ON naps(updated_at);
     `);
 
+    // Field checks table (technician on-site NAP checks)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS field_checks (
+        id SERIAL PRIMARY KEY,
+        nap_id TEXT NOT NULL,
+        technician_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        selfie_photo_url VARCHAR(500),
+        site_photo_url VARCHAR(500),
+        latitude DECIMAL(10, 8),
+        longitude DECIMAL(11, 8),
+        accuracy_m INTEGER,
+        issues JSONB DEFAULT '[]'::jsonb,
+        status TEXT DEFAULT 'submitted' CHECK (status IN ('submitted', 'synced', 'draft')),
+        created_at TIMESTAMP DEFAULT NOW(),
+        synced_at TIMESTAMP
+      )
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_field_checks_nap_id ON field_checks(nap_id);
+      CREATE INDEX IF NOT EXISTS idx_field_checks_tech ON field_checks(technician_id);
+      CREATE INDEX IF NOT EXISTS idx_field_checks_status ON field_checks(status);
+    `);
+
     // Location pings table (GPS tracking while clocked in)
     await client.query(`
       CREATE TABLE IF NOT EXISTS location_pings (
