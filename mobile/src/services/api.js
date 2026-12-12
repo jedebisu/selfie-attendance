@@ -110,5 +110,17 @@ export const napsAPI = {
   },
 };
 
+export const fieldChecksAPI = {
+  submit: async (data) => {
+    const response = await api.post('/field-checks', data);
+    return response.data;
+  },
+
+  getAll: async () => {
+    const response = await api.get('/field-checks');
+    return response.data;
+  },
+};
+
 export const SERVER_URL = API_BASE_URL.replace('/api', '');
 export default api;
