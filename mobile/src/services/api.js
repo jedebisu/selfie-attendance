@@ -123,4 +123,5 @@ export const fieldChecksAPI = {
 };
 
 export const SERVER_URL = API_BASE_URL.replace('/api', '');
+export { api };
 export default api;
