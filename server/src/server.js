@@ -22,6 +22,7 @@ const dispatchRoutes = require('./routes/dispatch');
 const dispositionRoutes = require('./routes/disposition');
 const productivityRoutes = require('./routes/productivity');
 const syncRoutes = require('./routes/sync');
+const fieldCheckRoutes = require('./routes/fieldChecks');
 const { createWorkOrderTables } = require('./config/migrateWorkOrders');
 const { scheduleBackups } = require('./utils/backup');
 const { schedulePurge } = require('./utils/purge');
@@ -58,15 +59,15 @@ const ALLOWED_ORIGINS = [
   'https://ewms.ebisudps.com',                   // EWMS dashboard (custom domain)
   'https://selfie-attendance-delta.vercel.app', // HR dashboard (Vercel default URL)
   'https://nap.ebisudps.com',                    // public NAP Checking web app
+  'https://doc.ebisudps.com',                    // Dispatch work order console (production)
   'http://localhost:3000',                       // dashboard dev server
   'http://localhost:5173'                        // dispatch dev server
 ];
-// Extra origins via env, comma separated (e.g. the dispatch production URL).
+// Extra origins via env, comma separated (e.g. additional dispatch origins).
 (process.env.CORS_ORIGINS || '').split(',').forEach((origin) => {
   const trimmed = origin.trim();
   if (trimmed) ALLOWED_ORIGINS.push(trimmed);
 });
-// TODO: replace with exact dispatch production origin once confirmed.
 const VERCEL_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.vercel\.app$/;
 
 app.use(cors({
@@ -204,6 +205,7 @@ app.use('/api/dispatch', dispatchRoutes);
 app.use('/api/disposition', dispositionRoutes);
 app.use('/api/productivity', productivityRoutes);
 app.use('/api/sync', syncRoutes);
+app.use('/api/field-checks', fieldCheckRoutes);
 
 // Health check
 app.get('/api/health', async (req, res) => {
