@@ -12,7 +12,7 @@ import { startLocationTracking, stopLocationTracking } from '../services/locatio
 
 const CameraScreen = ({ navigation, route }) => {
   const { user } = useAuth();
-  const { status } = route.params;
+  const { status, onResult } = route.params;
   const [loading, setLoading] = useState(false);
   const [location, setLocation] = useState(null);
   const [locationError, setLocationError] = useState(null);
@@ -54,6 +54,19 @@ const CameraScreen = ({ navigation, route }) => {
       const filename = `selfie_${Date.now()}.jpg`;
       const localPath = dir + filename;
       await FileSystem.copyAsync({ from: photo.uri, to: localPath });
+
+      // When called from Field Check, return the photo URI + location to the
+      // caller instead of submitting to the attendance API.
+      if (onResult) {
+        onResult({
+          uri: localPath,
+          latitude: location?.latitude,
+          longitude: location?.longitude,
+        });
+        navigation.goBack();
+        setLoading(false);
+        return;
+      }
 
       const isConnected = await checkConnection();
 

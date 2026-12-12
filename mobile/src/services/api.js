@@ -72,6 +72,11 @@ export const leaveAPI = {
     return response.data;
   },
 
+  create: async (data) => {
+    const response = await api.post('/leave', data);
+    return response.data;
+  },
+
   update: async (id, status) => {
     const response = await api.put(`/leave/${id}`, { status });
     return response.data;
@@ -105,5 +110,18 @@ export const napsAPI = {
   },
 };
 
+export const fieldChecksAPI = {
+  submit: async (data) => {
+    const response = await api.post('/field-checks', data);
+    return response.data;
+  },
+
+  getAll: async () => {
+    const response = await api.get('/field-checks');
+    return response.data;
+  },
+};
+
 export const SERVER_URL = API_BASE_URL.replace('/api', '');
+export { api };
 export default api;

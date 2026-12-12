@@ -89,6 +89,13 @@ const createTables = async () => {
       CREATE INDEX IF NOT EXISTS idx_users_employee_id ON users(employee_id);
     `);
 
+    // Composite index for duplicate-check query (user_id, status, timestamp)
+    // Optimizes: "WHERE user_id = ? AND status = ? AND timestamp > ?"
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_attendance_duplicate_check 
+        ON attendance(user_id, status, timestamp DESC);
+    `);
+
     // Leave requests table
     await client.query(`
       CREATE TABLE IF NOT EXISTS leave_requests (
@@ -106,6 +113,13 @@ const createTables = async () => {
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_leave_user_id ON leave_requests(user_id);
       CREATE INDEX IF NOT EXISTS idx_leave_date ON leave_requests(leave_date);
+    `);
+
+    // Composite index for leave balance/overlap queries
+    // Optimizes: "WHERE user_id = ? AND status IN ('pending','approved')"
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_leave_balance_check
+        ON leave_requests(user_id, status, leave_date);
     `);
 
     // Multi-day leaves: end_date (nullable = same day as leave_date)
@@ -168,6 +182,30 @@ const createTables = async () => {
       CREATE INDEX IF NOT EXISTS idx_naps_city ON naps(city_name);
       CREATE INDEX IF NOT EXISTS idx_naps_status ON naps(naps_status);
       CREATE INDEX IF NOT EXISTS idx_naps_updated_at ON naps(updated_at);
+    `);
+
+    // Field checks table (technician on-site NAP checks)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS field_checks (
+        id SERIAL PRIMARY KEY,
+        nap_id TEXT NOT NULL,
+        technician_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        selfie_photo_url VARCHAR(500),
+        site_photo_url VARCHAR(500),
+        latitude DECIMAL(10, 8),
+        longitude DECIMAL(11, 8),
+        accuracy_m INTEGER,
+        issues JSONB DEFAULT '[]'::jsonb,
+        status TEXT DEFAULT 'submitted' CHECK (status IN ('submitted', 'synced', 'draft')),
+        created_at TIMESTAMP DEFAULT NOW(),
+        synced_at TIMESTAMP
+      )
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_field_checks_nap_id ON field_checks(nap_id);
+      CREATE INDEX IF NOT EXISTS idx_field_checks_tech ON field_checks(technician_id);
+      CREATE INDEX IF NOT EXISTS idx_field_checks_status ON field_checks(status);
     `);
 
     // Location pings table (GPS tracking while clocked in)

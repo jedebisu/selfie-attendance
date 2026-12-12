@@ -9,7 +9,10 @@ import HomeScreen from './src/screens/HomeScreen';
 import CameraScreen from './src/screens/CameraScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import NapMapScreen from './src/screens/NapMapScreen';
+import FieldCheckScreen from './src/screens/FieldCheckScreen';
+import FieldCheckCompleteScreen from './src/screens/FieldCheckCompleteScreen';
 import LeaveApprovalScreen from './src/screens/LeaveApprovalScreen';
+import LeaveRequestScreen from './src/screens/LeaveRequestScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import './src/services/locationTracker';
 import { ActivityIndicator, View } from 'react-native';
@@ -62,7 +65,10 @@ function RootNavigator() {
         <>
           <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="Camera" component={CameraScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="FieldCheck" component={FieldCheckScreen} options={{ title: 'Field Check' }} />
+          <Stack.Screen name="FieldCheckComplete" component={FieldCheckCompleteScreen} options={{ title: 'Field Check Complete' }} />
           <Stack.Screen name="LeaveApproval" component={LeaveApprovalScreen} options={{ title: 'Leave Approvals' }} />
+          <Stack.Screen name="LeaveRequest" component={LeaveRequestScreen} options={{ title: 'Request Leave' }} />
         </>
       ) : (
         <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
