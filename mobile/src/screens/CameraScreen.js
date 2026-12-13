@@ -18,6 +18,7 @@ const CameraScreen = ({ navigation, route }) => {
   const [locationError, setLocationError] = useState(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
+  const [facing, setFacing] = useState('front');
 
   useEffect(() => {
     (async () => {
@@ -206,9 +207,32 @@ const CameraScreen = ({ navigation, route }) => {
     );
   }
 
+  // Toggle between front and back camera
+  const toggleCamera = async () => {
+    const newFacing = facing === 'front' ? 'environment' : 'front';
+    setFacing(newFacing);
+    if (cameraRef.current) {
+      try {
+        await cameraRef.current.setFacingMode(newFacing);
+      } catch (e) {
+        // Some devices don't support switching; ignore
+      }
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <CameraView ref={cameraRef} style={styles.camera} facing="front">
+      <View style={styles.toolbar}>
+        <TouchableOpacity style={styles.cameraToggle} onPress={toggleCamera}>
+          <Text style={styles.cameraToggleText}>
+            {facing === 'front' ? 'Switch to back' : 'Switch to front'}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.closeButton} onPress={() => navigation.goBack()}>
+          <Text style={styles.closeText}>←</Text>
+        </TouchableOpacity>
+      </View>
+      <CameraView ref={cameraRef} style={styles.camera} facing={facing}>
         <View style={styles.overlay}>
           <View style={styles.header}>
             <Text style={styles.statusText}>
@@ -337,6 +361,30 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  toolbar: {
+    position: 'absolute',
+    top: 20,
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    pointerEvents: 'auto',
+  },
+  cameraToggle: {
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    color: '#fff',
+    fontSize: 12,
+  },
+  cameraToggleText: {
+    color: '#fff',
+  },
+  closeButton: {
+    padding: 6,
+  },
+  closeText: { fontSize: 22, color: '#fff' },
 });
 
 export default CameraScreen;

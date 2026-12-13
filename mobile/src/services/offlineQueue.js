@@ -98,6 +98,7 @@ const addFieldCheckDraft = async (entry) => {
     napId: entry.napId,
     selfieUri: entry.selfieUri,
     siteUri: entry.siteUri,
+    additionalPhotoUris: entry.additionalPhotoUris || [],
     issues: entry.issues || [],
     severity: entry.severity,
     notes: entry.notes,
@@ -118,6 +119,17 @@ const removeFieldCheckDraft = async (localId) => {
   await saveFieldCheckQueue(filtered);
 };
 
+const incrementFieldCheckRetry = async (localId) => {
+  const queue = await getFieldCheckQueue();
+  const updated = queue.map(item => {
+    if (item.localId === localId) {
+      return { ...item, retryCount: item.retryCount + 1 };
+    }
+    return item;
+  });
+  await saveFieldCheckQueue(updated);
+};
+
 const getFieldCheckDraftCount = async () => {
   const queue = await getFieldCheckQueue();
   return queue.length;
@@ -129,9 +141,9 @@ const clearFieldCheckQueue = async () => {
 
 export {
   getQueue, addToQueue, removeFromQueue, incrementRetry, getQueueLength, clearQueue,
-  getFieldCheckQueue, addFieldCheckDraft, removeFieldCheckDraft, getFieldCheckDraftCount, clearFieldCheckQueue,
+  getFieldCheckQueue, addFieldCheckDraft, removeFieldCheckDraft, incrementFieldCheckRetry, getFieldCheckDraftCount, clearFieldCheckQueue,
 };
 export default {
   getQueue, addToQueue, removeFromQueue, incrementRetry, getQueueLength, clearQueue,
-  getFieldCheckQueue, addFieldCheckDraft, removeFieldCheckDraft, getFieldCheckDraftCount, clearFieldCheckQueue,
+  getFieldCheckQueue, addFieldCheckDraft, removeFieldCheckDraft, incrementFieldCheckRetry, getFieldCheckDraftCount, clearFieldCheckQueue,
 };

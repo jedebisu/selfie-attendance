@@ -20,6 +20,7 @@ const ISSUE_TYPES = [
   { id: 'access_blocked', label: 'Access blocked' },
   { id: 'label_missing', label: 'Label missing' },
   { id: 'other', label: 'Other' },
+  { id: 'high_loss', label: 'High Loss NAP' },
 ];
 
 const SEVERITIES = [
@@ -48,7 +49,8 @@ export default function FieldCheckScreen() {
   const [severity, setSeverity] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [uploading, setUploading] = useState(0); // count of photos uploading
+  const [uploading, setUploading] = useState(0); // count of photos uploading (0=selfie, 1=site, 2+=port)
+  const [additionalPhotoUris, setAdditionalPhotoUris] = useState([]);
   const [draftSaved, setDraftSaved] = useState(false);
 
   const toggleIssue = (id) => {
@@ -84,28 +86,35 @@ export default function FieldCheckScreen() {
     setSearchResults([]);
   };
 
-  const takePhoto = async (kind) => {
+  const takePhoto = async (kind, replaceIndex = null) => {
     navigation.navigate('Camera', {
       onResult: ({ uri, latitude, longitude }) => {
         if (kind === 'selfie') {
           setSelfieUri(uri);
           setSelfieLocation({ latitude, longitude });
-        } else {
+        } else if (kind === 'site') {
           setSiteUri(uri);
           setSiteLocation({ latitude, longitude });
+        } else if (kind === 'port') {
+          setAdditionalPhotoUris((prev) => {
+            if (replaceIndex === null) return [...prev, uri];
+            const next = [...prev];
+            next[replaceIndex] = uri;
+            return next;
+          });
         }
       },
     });
   };
 
-  const uploadPhoto = async (uri, kind) => {
+  const uploadPhoto = async (uri, kind, idx) => {
     const formData = new FormData();
     formData.append('photo', {
       uri,
       type: 'image/jpeg',
-      name: `${kind}.jpg`,
+      name: `${kind}${idx}.jpg`,
     });
-    const location = kind === 'selfie' ? selfieLocation : siteLocation;
+    const location = kind === 'selfie' ? selfieLocation : kind === 'site' ? siteLocation : null;
     if (location?.latitude) formData.append('latitude', String(location.latitude));
     if (location?.longitude) formData.append('longitude', String(location.longitude));
     formData.append('timestamp', new Date().toISOString());
@@ -135,11 +144,18 @@ export default function FieldCheckScreen() {
       const connected = await checkConnection();
 
       let selfieUrl, siteUrl;
+      let additionalUrls = [];
       if (connected) {
         setUploading(1);
-        selfieUrl = await uploadPhoto(selfieUri, 'selfie');
+        selfieUrl = await uploadPhoto(selfieUri, 'selfie', 0);
         setUploading(2);
-        siteUrl = await uploadPhoto(siteUri, 'site');
+        siteUrl = await uploadPhoto(siteUri, 'site', 1);
+        // Port photos are uploaded too; a raw file:// URI cannot be opened by
+        // the dashboard, so only the returned Cloudinary/HTTP URL is stored.
+        for (let i = 0; i < additionalPhotoUris.length; i++) {
+          setUploading(3 + i);
+          additionalUrls.push(await uploadPhoto(additionalPhotoUris[i], 'port', i));
+        }
         setUploading(0);
       } else {
         selfieUrl = selfieUri;
@@ -154,12 +170,13 @@ export default function FieldCheckScreen() {
 
       const payload = {
         nap_id: napId,
-        selfie_photo_url: selfieUrl,
-        site_photo_url: siteUrl,
+        selfie_photo_url: connected ? selfieUrl : null,
+        site_photo_url: connected ? siteUrl : null,
         latitude: selfieLocation?.latitude ?? siteLocation?.latitude ?? null,
         longitude: selfieLocation?.longitude ?? siteLocation?.longitude ?? null,
         accuracy_m: null,
         issues,
+        additional_photo_urls: additionalUrls,
       };
 
       if (connected) {
@@ -170,12 +187,14 @@ export default function FieldCheckScreen() {
           napLabel,
           issueCount: issues.length,
           photoCount: 2,
+          additionalPhotos: additionalPhotoUris.length,
         });
       } else {
         await addFieldCheckDraft({
           napId,
           selfieUri,
           siteUri,
+          additionalPhotoUris,
           issues,
           severity,
           notes,
@@ -198,6 +217,7 @@ export default function FieldCheckScreen() {
           napId,
           selfieUri,
           siteUri,
+          additionalPhotoUris,
           issues: selectedIssues.map((type) => ({ type, severity, notes })),
           severity,
           notes,
@@ -304,6 +324,22 @@ export default function FieldCheckScreen() {
             uploading={uploading === 2}
             onTake={() => takePhoto('site')}
           />
+          {/* Additional port photos */}
+          {additionalPhotoUris.map((uri, idx) => (
+            <PhotoSlot
+              key={idx}
+              kind="port"
+              label={`Port photo ${idx + 1}`}
+              uri={uri}
+              uploading={uploading > 2 + idx}
+              onTake={() => takePhoto('port')}
+            />
+          ))}
+          {uploading > 2 && (
+            <TouchableOpacity style={styles.takeButton} onPress={() => takePhoto('port')}>
+              <Text style={styles.takeText}>+ Add port photo</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 

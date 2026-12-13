@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { attendanceAPI, napsAPI } from '../services/api';
 import { getCachedTodaySummary, cacheTodaySummary, cacheNapsUpdatedAt, getCachedNapsUpdatedAt } from '../services/cache';
 import { checkConnection } from '../services/network';
-import { getQueueLength } from '../services/offlineQueue';
+import { getQueueLength, getFieldCheckDraftCount } from '../services/offlineQueue';
 import { scheduleClockOutReminder, cancelAllReminders } from '../utils/notifications';
 import { syncTrackingWithShiftState } from '../services/locationTracker';
 import { formatDateTime } from '../utils/helpers';
@@ -62,7 +62,8 @@ const HomeScreen = memo(({ navigation }) => {
       }
 
       const queueLen = await getQueueLength();
-      setPendingCount(queueLen);
+      const fieldCheckLen = await getFieldCheckDraftCount();
+      setPendingCount(queueLen + fieldCheckLen);
 
       if (summary) {
         syncTrackingWithShiftState(Boolean(summary.clock_in) && !summary.clock_out);

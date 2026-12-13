@@ -8,7 +8,7 @@ export default function FieldCheckCompleteScreen() {
   const navigation = useNavigation();
   const route = useRoute();
 
-  const { napId, napLabel, issueCount, photoCount, offline } = route.params || {};
+  const { napId, napLabel, issueCount, photoCount, offline, additionalPhotos } = route.params || {};
 
   return (
     <View style={styles.container}>
@@ -35,7 +35,7 @@ export default function FieldCheckCompleteScreen() {
         </View>
         <View style={styles.detailRow}>
           <Text style={styles.detailLabel}>Photos</Text>
-          <Text style={styles.detailValue}>{photoCount ?? 0}</Text>
+          <Text style={styles.detailValue}>{(photoCount ?? 0) + (additionalPhotos || 0)}</Text>
         </View>
       </View>
 
