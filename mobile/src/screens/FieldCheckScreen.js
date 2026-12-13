@@ -331,11 +331,11 @@ export default function FieldCheckScreen() {
               kind="port"
               label={`Port photo ${idx + 1}`}
               uri={uri}
-              uploading={uploading > 2 + idx}
-              onTake={() => takePhoto('port')}
+              uploading={uploading === 3 + idx}
+              onTake={() => takePhoto('port', idx)}
             />
           ))}
-          {uploading > 2 && (
+          {selfieUri && siteUri && additionalPhotoUris.length < 6 && (
             <TouchableOpacity style={styles.takeButton} onPress={() => takePhoto('port')}>
               <Text style={styles.takeText}>+ Add port photo</Text>
             </TouchableOpacity>
