@@ -70,6 +70,11 @@ export const leaveAPI = {
   delete: (id) => api.delete(`/leave/${id}`)
 };
 
+export const fieldCheckAPI = {
+  getAdmin: () => api.get('/field-checks/admin'),
+  getAll: () => api.get('/field-checks')
+};
+
 export const exportAPI = {
   attendance: (params) => api.get('/export/attendance', { params, responseType: 'blob' }),
   leaves: (params) => api.get('/export/leaves', { params, responseType: 'blob' })

@@ -7,7 +7,7 @@ const { v4: uuidv4 } = require('uuid');
 const { pool } = require('../config/database');
 const { processAttendancePhoto } = require('../utils/imageProcessor');
 const { isConfigured: isCloudinaryConfigured, uploadPhoto } = require('../config/cloudinary');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, '../../uploads');
@@ -84,7 +84,7 @@ router.post('/upload-photo', authenticateToken, upload.single('photo'), async (r
 
 // POST /api/field-checks
 // Body: { nap_id, selfie_photo_url, site_photo_url, latitude, longitude,
-//         accuracy_m, issues: [{type, severity, notes}] }
+//         accuracy_m, issues: [{type, severity, notes}], additional_photo_urls[] }
 router.post('/', authenticateToken, async (req, res) => {
   const {
     nap_id,
@@ -94,6 +94,7 @@ router.post('/', authenticateToken, async (req, res) => {
     longitude,
     accuracy_m,
     issues,
+    additional_photo_urls,
   } = req.body;
 
   if (!nap_id) {
@@ -104,8 +105,8 @@ router.post('/', authenticateToken, async (req, res) => {
     const result = await pool.query(
       `INSERT INTO field_checks
         (nap_id, technician_id, selfie_photo_url, site_photo_url,
-         latitude, longitude, accuracy_m, issues, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'submitted')
+         latitude, longitude, accuracy_m, issues, status, additional_photo_urls)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        RETURNING id, created_at`,
       [
         nap_id,
@@ -116,6 +117,8 @@ router.post('/', authenticateToken, async (req, res) => {
         longitude || null,
         accuracy_m || null,
         JSON.stringify(issues || []),
+        'submitted',
+        JSON.stringify(additional_photo_urls || []),
       ]
     );
     res.status(201).json({
@@ -143,6 +146,31 @@ router.get('/', authenticateToken, async (req, res) => {
     res.json(result.rows);
   } catch (err) {
     console.error('field-check list failed:', err);
+    res.status(500).json({ error: 'could not load field checks' });
+  }
+});
+
+// GET /api/field-checks/admin — all field checks (admin only)
+router.get('/admin', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT fc.id, fc.nap_id, fc.status, fc.created_at, fc.synced_at,
+              fc.selfie_photo_url, fc.site_photo_url, fc.additional_photo_urls,
+              fc.latitude, fc.longitude, fc.accuracy_m,
+              u.name as technician_name,
+              u.employee_id,
+              json_agg(DISTINCT jsonb_build_object('type', i->>'type', 'severity', i->>'severity', 'notes', i->>'notes'))
+                FILTER (WHERE i IS NOT NULL) as issues
+       FROM field_checks fc
+       LEFT JOIN users u ON fc.technician_id = u.id
+       LEFT JOIN json_array_elements(fc.issues) i ON true
+       GROUP BY fc.id, u.name, u.employee_id
+       ORDER BY fc.created_at DESC
+       LIMIT 100`
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error('admin field-check list failed:', err);
     res.status(500).json({ error: 'could not load field checks' });
   }
 });

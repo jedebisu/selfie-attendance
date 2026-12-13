@@ -203,8 +203,6 @@ router.get('/search', async (req, res) => {
         END as relevance
       FROM naps
       WHERE UPPER(nap_id) LIKE UPPER($3)
-        AND dp_nap_lat BETWEEN 4 AND 21
-        AND dp_nap_long BETWEEN 116 AND 127
         ${statusFilter}ORDER BY relevance, nap_id
       LIMIT $4
     `, status ? [searchTrimmed, `${searchTrimmed}%`, searchTerm, limit, status] : [searchTrimmed, `${searchTrimmed}%`, searchTerm, limit]);
@@ -216,7 +214,9 @@ router.get('/search', async (req, res) => {
       });
     }
 
-    // Pass 2 (fallback): no nap_id matched — search building, city, etc.
+    // Pass 2 (fallback): no nap_id matched — search building, city, province, barangay.
+    // Only runs when pass 1 found nothing, so a full NAP ID that does not exist
+    // returns an empty result instead of unrelated NAPs.
     const result = await pool.query(`
       SELECT
         id, nap_id, cabinet, location_type, building_served, floors_served,
@@ -234,11 +234,9 @@ router.get('/search', async (req, res) => {
         OR UPPER(city_name) LIKE UPPER($1)
         OR UPPER(province_name) LIKE UPPER($1)
         OR UPPER(barangay_name) LIKE UPPER($1)
-        OR UPPER(cabinet) LIKE UPPER($1)
       )
-      AND dp_nap_lat BETWEEN 4 AND 21
-      AND dp_nap_long BETWEEN 116 AND 127
-      ${status ? ' AND naps_status = $3\n' : ''}ORDER BY nap_id
+      ${status ? 'AND naps_status = $3' : ''}
+      ORDER BY nap_id
       LIMIT $2
     `, status ? [searchTerm, limit, status] : [searchTerm, limit]);
 

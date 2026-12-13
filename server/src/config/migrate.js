@@ -196,10 +196,17 @@ const createTables = async () => {
         longitude DECIMAL(11, 8),
         accuracy_m INTEGER,
         issues JSONB DEFAULT '[]'::jsonb,
+        additional_photo_urls JSONB DEFAULT '[]'::jsonb,
         status TEXT DEFAULT 'submitted' CHECK (status IN ('submitted', 'synced', 'draft')),
         created_at TIMESTAMP DEFAULT NOW(),
         synced_at TIMESTAMP
       )
+    `);
+
+    // Added later: extra port/site photos captured in the mobile Field Check form.
+    await client.query(`
+      ALTER TABLE field_checks
+        ADD COLUMN IF NOT EXISTS additional_photo_urls JSONB DEFAULT '[]'::jsonb;
     `);
 
     await client.query(`
