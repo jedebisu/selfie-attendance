@@ -10,7 +10,6 @@ import LiveMap from './pages/LiveMap';
 import Calendar from './pages/Calendar';
 import Leave from './pages/Leave';
 import Analytics from './pages/Analytics';
-import FieldChecks from './pages/FieldChecks';
 import Login from './pages/Login';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import './styles/App.css';
@@ -42,7 +41,6 @@ function App() {
             <Route path="calendar" element={<Calendar />} />
             <Route path="leave" element={<Leave />} />
             <Route path="analytics" element={<Analytics />} />
-            <Route path="field-checks" element={<FieldChecks />} />
             <Route path="users" element={<Users />} />
             <Route path="map" element={<MapView />} />
             <Route path="live" element={<LiveMap />} />

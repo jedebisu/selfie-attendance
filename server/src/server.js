@@ -60,7 +60,9 @@ const ALLOWED_ORIGINS = [
   'https://selfie-attendance-delta.vercel.app', // HR dashboard (Vercel default URL)
   'https://nap.ebisudps.com',                    // public NAP Checking web app
   'https://doc.ebisudps.com',                    // Dispatch work order console (production)
+  'https://osp.ebisudps.com',                    // OSP Field Check console
   'http://localhost:3000',                       // dashboard dev server
+  'http://localhost:4173',                       // OSP console local preview
   'http://localhost:5173'                        // dispatch dev server
 ];
 // Extra origins via env, comma separated (e.g. additional dispatch origins).

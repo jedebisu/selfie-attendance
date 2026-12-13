@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OSP Field Checks — EBISU</title>
+  <meta name="description" content="Outside Plant field check submissions from EBISU technicians." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1f3a'/%3E%3Cpath d='M18 42V22h6l8 12 8-12h6v20h-6V32l-8 11-8-11v10z' fill='%23f5b301'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Sign in ------------------------------------------------------------>
+  <main id="login-view" class="auth-shell">
+    <section class="auth-panel">
+      <div class="brand-mark" aria-hidden="true">EBISU</div>
+      <p class="eyebrow">Outside Plant</p>
+      <h1>Field Check Console</h1>
+      <p class="auth-copy">
+        Sign in with your EBISU employee ID to review NAP verification
+        submitted by field technicians.
+      </p>
+
+      <form id="login-form" novalidate>
+        <label for="employee-id">Employee ID</label>
+        <input id="employee-id" name="employee_id" autocomplete="username" placeholder="EMP001" required />
+
+        <label for="pin">PIN</label>
+        <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••" required />
+
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+
+        <button id="login-button" type="submit" class="btn btn-primary btn-block">Sign in</button>
+      </form>
+
+      <p class="auth-foot">EBISU Document Process Services · Central Visayas</p>
+    </section>
+    <aside class="auth-aside" aria-hidden="true">
+      <div class="aside-grid"></div>
+      <div class="aside-copy">
+        <p class="eyebrow">NAP verification</p>
+        <h2>Every cabinet.<br />Every port.<br />On record.</h2>
+        <p>Photos, GPS and issue reports arrive here as soon as a technician submits a field check.</p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Console ------------------------------------------------------------>
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-chip">EBISU</span>
+        <span class="brand-divider"></span>
+        <span class="brand-section">OSP Field Checks</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="user-label" class="user-label"></span>
+        <button id="logout-button" class="btn btn-ghost" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="page-head">
+        <div>
+          <p class="eyebrow">Outside Plant</p>
+          <h1>Field Checks</h1>
+          <p class="page-sub">On-site NAP verification submitted by technicians.</p>
+        </div>
+        <button id="refresh-button" class="btn btn-primary" type="button">Refresh</button>
+      </section>
+
+      <section class="stats" aria-label="Summary">
+        <article class="stat">
+          <span class="stat-label">Total checks</span>
+          <strong id="stat-total">—</strong>
+        </article>
+        <article class="stat">
+          <span class="stat-label">With issues</span>
+          <strong id="stat-issues">—</strong>
+        </article>
+        <article class="stat">
+          <span class="stat-label">Technicians</span>
+          <strong id="stat-techs">—</strong>
+        </article>
+        <article class="stat">
+          <span class="stat-label">Latest</span>
+          <strong id="stat-latest">—</strong>
+        </article>
+      </section>
+
+      <section class="toolbar">
+        <div class="field">
+          <label for="search-input" class="sr-only">Search</label>
+          <input id="search-input" type="search" placeholder="Search NAP ID or technician" />
+        </div>
+        <div class="field field-select">
+          <label for="status-filter" class="sr-only">Status</label>
+          <select id="status-filter">
+            <option value="">All statuses</option>
+            <option value="submitted">Submitted</option>
+            <option value="synced">Synced</option>
+            <option value="draft">Draft</option>
+          </select>
+        </div>
+        <p id="result-count" class="result-count"></p>
+      </section>
+
+      <section class="table-card">
+        <div id="loading" class="state">Loading field checks…</div>
+
+        <div id="error-state" class="state state-error" hidden>
+          <p id="error-text"></p>
+          <button id="retry-button" class="btn btn-primary" type="button">Try again</button>
+        </div>
+
+        <div id="empty-state" class="state" hidden>
+          <p>No field checks found.</p>
+          <span>Submissions from the EBISU T&amp;A mobile app will appear here.</span>
+        </div>
+
+        <div id="table-wrap" class="table-wrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">NAP ID</th>
+                <th scope="col">Technician</th>
+                <th scope="col">Status</th>
+                <th scope="col">Issues</th>
+                <th scope="col">Photos</th>
+                <th scope="col">Submitted</th>
+                <th scope="col"><span class="sr-only">Open</span></th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- Detail drawer ---------------------------------------------------->
+    <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="drawer" class="drawer" aria-label="Field check details" hidden>
+      <header class="drawer-head">
+        <div>
+          <p class="eyebrow">Field check</p>
+          <h2 id="drawer-title">—</h2>
+        </div>
+        <button id="drawer-close" class="icon-button" type="button" aria-label="Close details">✕</button>
+      </header>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
