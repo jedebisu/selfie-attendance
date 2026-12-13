@@ -163,7 +163,7 @@ router.get('/admin', authenticateToken, requireAdmin, async (req, res) => {
                 FILTER (WHERE i IS NOT NULL) as issues
        FROM field_checks fc
        LEFT JOIN users u ON fc.technician_id = u.id
-       LEFT JOIN json_array_elements(fc.issues) i ON true
+       LEFT JOIN LATERAL jsonb_array_elements(fc.issues) i ON true
        GROUP BY fc.id, u.name, u.employee_id
        ORDER BY fc.created_at DESC
        LIMIT 100`
