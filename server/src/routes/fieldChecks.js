@@ -191,8 +191,8 @@ router.patch('/:id/resolve', authenticateToken, requireAdmin, async (req, res) =
   try {
     const result = await pool.query(
       `UPDATE field_checks
-          SET resolved_at = CASE WHEN $1 THEN NOW() ELSE NULL END,
-              resolved_by = CASE WHEN $1 THEN $2 ELSE NULL END
+          SET resolved_at = CASE WHEN $1::boolean THEN NOW() ELSE NULL END,
+              resolved_by = CASE WHEN $1::boolean THEN $2::integer ELSE NULL END
         WHERE id = $3
         RETURNING id, resolved_at, resolved_by`,
       [resolved, req.user.id, id]
