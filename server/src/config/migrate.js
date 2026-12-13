@@ -209,6 +209,14 @@ const createTables = async () => {
         ADD COLUMN IF NOT EXISTS additional_photo_urls JSONB DEFAULT '[]'::jsonb;
     `);
 
+    // Added later: an admin can close a field check once the issue is fixed.
+    // Kept separate from `status` so the phone's sync state is never overwritten.
+    await client.query(`
+      ALTER TABLE field_checks
+        ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+    `);
+
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_field_checks_nap_id ON field_checks(nap_id);
       CREATE INDEX IF NOT EXISTS idx_field_checks_tech ON field_checks(technician_id);

@@ -98,6 +98,17 @@ const statusClass = (status) => {
   }
 };
 
+// A field check is "completed" when an admin closed it out; the phone's own
+// sync status stays untouched in `status`.
+const isResolved = (row) => Boolean(row.resolved_at);
+
+const shortDate = (value) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+};
+
 // ---------------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------------
@@ -169,6 +180,7 @@ function showConsole(user) {
 // ---------------------------------------------------------------------------
 
 let fieldChecks = [];
+let selectedRowId = null;
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -177,11 +189,13 @@ let fieldChecks = [];
 function renderStats(rows) {
   const withIssues = rows.filter((row) => (row.issues || []).length > 0).length;
   const technicians = new Set(rows.map((row) => row.employee_id).filter(Boolean));
+  const completed = rows.filter(isResolved).length;
   const latest = rows[0]?.created_at;
 
   $('stat-total').textContent = rows.length;
   $('stat-issues').textContent = withIssues;
   $('stat-techs').textContent = technicians.size;
+  $('stat-completed').textContent = completed;
   $('stat-latest').textContent = latest ? formatDate(latest).split(',')[0] : '—';
 }
 
@@ -190,7 +204,10 @@ function visibleRows() {
   const status = $('status-filter').value;
 
   return fieldChecks.filter((row) => {
-    if (status && String(row.status || '').toLowerCase() !== status) return false;
+    if (status === 'open' && isResolved(row)) return false;
+    if (status === 'completed' && !isResolved(row)) return false;
+    if (status && status !== 'open' && status !== 'completed' &&
+        String(row.status || '').toLowerCase() !== status) return false;
     if (!query) return true;
     const haystack = [
       row.nap_id,
@@ -228,7 +245,12 @@ function renderTable() {
             </span>
           </div>
         </td>
-        <td><span class="badge ${statusClass(row.status)}">${escapeHtml(row.status || 'unknown')}</span></td>
+        <td>
+          <div class="badge-stack">
+            <span class="badge ${statusClass(row.status)}">${escapeHtml(row.status || 'unknown')}</span>
+            ${isResolved(row) ? '<span class="badge badge-green">Completed</span>' : ''}
+          </div>
+        </td>
         <td>
           ${issues.length === 0
             ? '<span class="muted">None</span>'
@@ -238,17 +260,32 @@ function renderTable() {
         </td>
         <td><span class="photo-count">${photos} photo${photos === 1 ? '' : 's'}</span></td>
         <td>${escapeHtml(formatDate(row.created_at))}</td>
-        <td><button class="row-open" type="button" data-open="${row.id}">View</button></td>
+        <td>
+          <div class="row-actions">
+            <button class="row-open" type="button" data-open="${row.id}">View</button>
+            <button class="row-resolve ${isResolved(row) ? 'is-done' : ''}" type="button" data-resolve="${row.id}">
+              ${isResolved(row) ? 'Reopen' : 'Mark complete'}
+            </button>
+          </div>
+        </td>
       </tr>
     `;
   }).join('');
 
   // One delegated listener instead of one per row.
   body.onclick = (event) => {
-    const button = event.target.closest('[data-open]');
-    if (!button) return;
-    const row = fieldChecks.find((item) => String(item.id) === button.dataset.open);
-    if (row) openDrawer(row);
+    const openButton = event.target.closest('[data-open]');
+    if (openButton) {
+      const row = fieldChecks.find((item) => String(item.id) === openButton.dataset.open);
+      if (row) openDrawer(row);
+      return;
+    }
+
+    const resolveButton = event.target.closest('[data-resolve]');
+    if (resolveButton) {
+      const row = fieldChecks.find((item) => String(item.id) === resolveButton.dataset.resolve);
+      if (row) setResolved(row, !isResolved(row), resolveButton);
+    }
   };
 }
 
@@ -286,7 +323,18 @@ function renderDetail(row) {
         <span>Synced</span>
         <strong>${escapeHtml(formatDate(row.synced_at))}</strong>
       </div>
+      <div class="meta-box">
+        <span>Resolution</span>
+        <strong>${isResolved(row)
+          ? `Completed ${escapeHtml(shortDate(row.resolved_at))}${row.resolved_by_name ? ` by ${escapeHtml(row.resolved_by_name)}` : ''}`
+          : 'Open — issue not fixed yet'}</strong>
+      </div>
     </div>
+
+    <button id="drawer-resolve" class="btn ${isResolved(row) ? 'btn-ghost' : 'btn-primary'} btn-block" type="button"
+      data-resolve="${row.id}">
+      ${isResolved(row) ? 'Reopen this check' : 'Mark this check as completed'}
+    </button>
 
     <h3>Issues</h3>
     ${issues.length === 0
@@ -324,6 +372,7 @@ function renderDetail(row) {
 // ---------------------------------------------------------------------------
 
 function openDrawer(row) {
+  selectedRowId = row.id;
   renderDetail(row);
   $('drawer').hidden = false;
   $('drawer-backdrop').hidden = false;
@@ -331,9 +380,55 @@ function openDrawer(row) {
 }
 
 function closeDrawer() {
+  selectedRowId = null;
   $('drawer').hidden = true;
   $('drawer-backdrop').hidden = true;
   document.body.style.overflow = '';
+}
+
+// Small inline banner so a failed save is never silent.
+function showFlash(message, kind = 'ok') {
+  const flash = $('flash');
+  flash.textContent = message;
+  flash.className = `flash flash-${kind}`;
+  flash.hidden = false;
+  window.setTimeout(() => { flash.hidden = true; }, 4000);
+}
+
+async function setResolved(row, resolved, button) {
+  const idleLabel = resolved ? 'Mark complete' : 'Reopen';
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = resolved ? 'Completing…' : 'Reopening…';
+  }
+
+  try {
+    const data = await apiFetch(`/field-checks/${row.id}/resolve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ resolved })
+    });
+
+    row.resolved_at = data.resolved_at;
+    row.resolved_by = data.resolved_by;
+    row.resolved_by_name = resolved ? (currentUser()?.name || null) : null;
+
+    renderStats(fieldChecks);
+    renderTable();
+    if (!$('drawer').hidden && String(selectedRowId) === String(row.id)) {
+      renderDetail(row);
+    }
+    showFlash(
+      resolved ? 'Marked as completed.' : 'Reopened — this check is open again.',
+      'ok'
+    );
+  } catch (error) {
+    showFlash(error.message, 'error');
+    if (button) {
+      button.disabled = false;
+      button.textContent = idleLabel;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -416,6 +511,12 @@ $('status-filter').addEventListener('change', renderTable);
 
 $('drawer-close').addEventListener('click', closeDrawer);
 $('drawer-backdrop').addEventListener('click', closeDrawer);
+$('drawer-body').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-resolve]');
+  if (!button) return;
+  const row = fieldChecks.find((item) => String(item.id) === button.dataset.resolve);
+  if (row) setResolved(row, !isResolved(row), button);
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeDrawer();
 });

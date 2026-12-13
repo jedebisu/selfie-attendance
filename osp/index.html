@@ -82,10 +82,16 @@
           <strong id="stat-techs">—</strong>
         </article>
         <article class="stat">
+          <span class="stat-label">Completed</span>
+          <strong id="stat-completed">—</strong>
+        </article>
+        <article class="stat">
           <span class="stat-label">Latest</span>
           <strong id="stat-latest">—</strong>
         </article>
       </section>
+
+      <p id="flash" class="flash" role="status" hidden></p>
 
       <section class="toolbar">
         <div class="field">
@@ -95,7 +101,9 @@
         <div class="field field-select">
           <label for="status-filter" class="sr-only">Status</label>
           <select id="status-filter">
-            <option value="">All statuses</option>
+            <option value="">All reports</option>
+            <option value="open">Open (not completed)</option>
+            <option value="completed">Completed</option>
             <option value="submitted">Submitted</option>
             <option value="synced">Synced</option>
             <option value="draft">Draft</option>

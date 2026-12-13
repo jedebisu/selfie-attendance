@@ -260,7 +260,7 @@ button, input, select { font: inherit; }
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
   margin-bottom: 22px;
 }
@@ -310,6 +310,18 @@ button, input, select { font: inherit; }
   box-shadow: 0 0 0 3px rgba(11, 31, 58, 0.1);
 }
 .result-count { font-size: 13px; color: var(--muted); margin-left: auto; }
+
+/* Inline save feedback ------------------------------------------------- */
+
+.flash {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.flash-ok { background: var(--green-bg); color: var(--green-ink); }
+.flash-error { background: var(--red-bg); color: var(--red-ink); }
 
 /* Table ---------------------------------------------------------------- */
 
@@ -385,7 +397,29 @@ tbody tr:hover { background: #fbfbf9; }
 .badge-grey { background: #f2f4f7; color: #475467; }
 
 .issue-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.badge-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .photo-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.row-resolve {
+  border: 1px solid var(--line);
+  background: var(--green-bg);
+  color: var(--green-ink);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.row-resolve:hover { border-color: var(--green-ink); }
+.row-resolve:disabled { opacity: 0.6; cursor: not-allowed; }
+.row-resolve.is-done {
+  background: #f2f4f7;
+  color: #475467;
+}
+.row-resolve.is-done:hover { border-color: #98a2b3; }
 
 .row-open {
   border: 1px solid var(--line);
@@ -477,6 +511,9 @@ tbody tr:hover { background: #fbfbf9; }
   margin-bottom: 4px;
 }
 .meta-box strong { font-size: 14px; font-weight: 600; }
+.detail-meta .meta-box:last-child { grid-column: 1 / -1; }
+
+#drawer-resolve { margin-bottom: 26px; }
 
 .drawer h3 {
   font-size: 13px;

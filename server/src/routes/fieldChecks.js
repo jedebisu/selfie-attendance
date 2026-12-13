@@ -155,16 +155,19 @@ router.get('/admin', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT fc.id, fc.nap_id, fc.status, fc.created_at, fc.synced_at,
+              fc.resolved_at, fc.resolved_by,
               fc.selfie_photo_url, fc.site_photo_url, fc.additional_photo_urls,
               fc.latitude, fc.longitude, fc.accuracy_m,
               u.name as technician_name,
               u.employee_id,
+              ru.name as resolved_by_name,
               json_agg(DISTINCT jsonb_build_object('type', i->>'type', 'severity', i->>'severity', 'notes', i->>'notes'))
                 FILTER (WHERE i IS NOT NULL) as issues
        FROM field_checks fc
        LEFT JOIN users u ON fc.technician_id = u.id
+       LEFT JOIN users ru ON fc.resolved_by = ru.id
        LEFT JOIN LATERAL jsonb_array_elements(fc.issues) i ON true
-       GROUP BY fc.id, u.name, u.employee_id
+       GROUP BY fc.id, u.name, u.employee_id, ru.name
        ORDER BY fc.created_at DESC
        LIMIT 100`
     );
@@ -172,6 +175,37 @@ router.get('/admin', authenticateToken, requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('admin field-check list failed:', err);
     res.status(500).json({ error: 'could not load field checks' });
+  }
+});
+
+// Admin marks a field check as completed (issue fixed) or reopens it.
+// The reporter's own `status` column (submitted/synced/draft) is left alone.
+router.patch('/:id/resolve', authenticateToken, requireAdmin, async (req, res) => {
+  const resolved = req.body?.resolved !== false; // default: mark complete
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'invalid field check id' });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE field_checks
+          SET resolved_at = CASE WHEN $1 THEN NOW() ELSE NULL END,
+              resolved_by = CASE WHEN $1 THEN $2 ELSE NULL END
+        WHERE id = $3
+        RETURNING id, resolved_at, resolved_by`,
+      [resolved, req.user.id, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'field check not found' });
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('field-check resolve failed:', err);
+    res.status(500).json({ error: 'could not update field check' });
   }
 });
 
